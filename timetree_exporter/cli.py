@@ -16,6 +16,8 @@ from timetree_exporter.utils import safe_getpass
 
 package_logger = logging.getLogger(__package__)
 
+SESSION_COOKIE_PREFIX = "_session_id="
+
 __all__ = [
     "DEVELOPER_MODE_ENV",
     "RAW_OUTPUT_DIR",
@@ -25,6 +27,7 @@ __all__ = [
     "raw_output_dir",
     "resolve_email",
     "resolve_password",
+    "resolve_session_id",
 ]
 
 
@@ -52,6 +55,16 @@ def parse_args():
         "--email",
         type=str,
         help="Email address",
+        default=None,
+    )
+    parser.add_argument(
+        "--session-id",
+        type=str,
+        help=(
+            "TimeTree _session_id cookie from a signed-in browser. "
+            "Use this if you sign in with Google/Apple/etc. "
+            "Can also be set via TIMETREE_SESSION_ID."
+        ),
         default=None,
     )
     parser.add_argument(
@@ -128,6 +141,23 @@ def resolve_email(cli_email):
     if env_email:
         return env_email
     return input("Enter your email address: ")
+
+
+def _normalize_session_id(value):
+    """Strip whitespace and an optional ``_session_id=`` prefix; return None if empty."""
+    if not value:
+        return None
+    value = value.strip()
+    if value.startswith(SESSION_COOKIE_PREFIX):
+        value = value[len(SESSION_COOKIE_PREFIX) :].strip()
+    return value or None
+
+
+def resolve_session_id(cli_session_id):
+    """Resolve session ID from CLI arg or env var. Never prompts."""
+    return _normalize_session_id(cli_session_id) or _normalize_session_id(
+        os.environ.get("TIMETREE_SESSION_ID")
+    )
 
 
 def resolve_password():

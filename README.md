@@ -78,6 +78,13 @@ Then, you can import the ics file to your calendar app.
   export TIMETREE_PASSWORD=password
   ```
 
+- Sign in with a browser session instead of a password (for Google, Apple, LINE or other social logins). See [Signing in with Google, Apple or another social login](#signing-in-with-google-apple-or-another-social-login).
+
+  ```bash
+  timetree-exporter --session-id <value> -o out.ics
+  ```
+
+  The `--session-id` option can also be set with the `TIMETREE_SESSION_ID` environment variable.
 - Create separate ICS files for each label with a custom output directory.
 
   ```bash
@@ -114,6 +121,25 @@ Then, you can import the ics file to your calendar app.
   `timetree_images.json` file maps each image to its event UUID, title, start date, object key,
   and relative path. Existing image files are skipped, so the export can be run again safely.
   This option applies only to private calendars and makes additional activity and image requests.
+
+### Signing in with Google, Apple or another social login
+
+If you sign in to TimeTree with Google, Apple, LINE or another social login, you have no TimeTree password. Instead, reuse the session from a browser where you are already signed in:
+
+1. Open <https://timetreeapp.com> in a desktop browser and sign in.
+2. Open developer tools → **Application** (Chrome/Edge) or **Storage** (Firefox) → **Cookies** → `https://timetreeapp.com`.
+3. Copy the value of the `_session_id` cookie.
+4. Run the exporter with the session ID (the `_session_id=` prefix is accepted too):
+
+   ```bash
+   export TIMETREE_SESSION_ID=<value>
+   timetree-exporter -o out.ics
+   ```
+
+   or `timetree-exporter --session-id <value> -o out.ics`.
+
+> [!Warning]
+> The session ID gives full access to your account, just like a password. Don't share it or commit it. Prefer the `TIMETREE_SESSION_ID` environment variable over `--session-id` so it doesn't end up in your shell history. Signing out in the browser should invalidate it. If the exporter says the session was rejected, it has probably expired; sign in again and copy a fresh value.
 
 ## Limitations
 
