@@ -4,7 +4,7 @@ This module login in to TimeTree and converts Timetree events to iCal format.
 
 import logging
 
-from timetree_exporter.api.auth import login
+from timetree_exporter.api.auth import AuthenticationError, login
 from timetree_exporter.api.calendar import TimeTreeCalendar
 from timetree_exporter.calendar import Calendar
 from timetree_exporter.cli import (
@@ -13,17 +13,22 @@ from timetree_exporter.cli import (
     parse_args,
     resolve_email,
     resolve_password,
+    resolve_session_id,
 )
 from timetree_exporter.config import configure_developer_mode
 from timetree_exporter.exporter import Exporter
 
 logger = logging.getLogger(__name__)
 
+SESSION_REJECTED_MESSAGE = (
+    "Session ID was rejected; it may have expired. Sign in to TimeTree in your "
+    "browser again and copy a fresh _session_id cookie."
+)
 
-def select_calendar(email: str, password: str, calendar_code: str):
-    """Authenticate and select a calendar."""
+
+def select_calendar(session_id: str, calendar_code: str):
+    """Select a calendar using an authenticated session ID."""
     use_code = bool(calendar_code)
-    session_id = login(email, password)
     calendar = TimeTreeCalendar(session_id)
     metadatas = calendar.get_metadata()
 
@@ -93,11 +98,23 @@ def main():
     configure_developer_mode(args.developer_mode, args.raw_output_dir)
 
     if args.public_calendar:
+        if args.session_id:
+            logger.debug("--public-calendar given; ignoring --session-id")
         calendar = select_public_calendar(args.calendar_code)
     else:
-        email = resolve_email(args.email)
-        password = resolve_password()
-        calendar = select_calendar(email, password, args.calendar_code)
+        session_id = resolve_session_id(args.session_id)
+        used_session_id = bool(session_id)
+        if not session_id:
+            email = resolve_email(args.email)
+            password = resolve_password()
+            session_id = login(email, password)
+        try:
+            calendar = select_calendar(session_id, args.calendar_code)
+        except AuthenticationError as exc:
+            if not used_session_id:
+                raise
+            logger.error(SESSION_REJECTED_MESSAGE)
+            raise SystemExit(1) from exc
     exporter = Exporter(
         calendar,
         args.output,

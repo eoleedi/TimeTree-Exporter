@@ -11,6 +11,7 @@ from pathlib import Path
 import requests
 from requests.exceptions import HTTPError, Timeout
 
+from timetree_exporter.api.auth import AuthenticationError
 from timetree_exporter.api.const import (
     API_BASEURI,
     API_USER_AGENT,
@@ -80,6 +81,9 @@ class TimeTreeCalendar:
                 "X-Timetreea": API_USER_AGENT,
             },
         )
+        if response.status_code in (401, 403):
+            logger.error("TimeTree rejected the session (HTTP %s)", response.status_code)
+            raise AuthenticationError("Session was rejected by TimeTree")
         if response.status_code != 200:
             logger.error(response.text)
             raise HTTPError("Failed to get calendar metadata")
