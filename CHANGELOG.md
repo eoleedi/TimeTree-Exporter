@@ -1,5 +1,27 @@
 # Changelog
 
+## [1.1.0](https://github.com/eoleedi/TimeTree-Exporter/compare/v1.0.0...v1.1.0) (2026-12-26)
+
+
+### Features
+
+* support login via browser session id (--session-id / TIMETREE_SESSION_ID) ([#237](https://github.com/eoleedi/TimeTree-Exporter/issues/237)) ([7c76040](https://github.com/eoleedi/TimeTree-Exporter/commit/7c76040b712c6dcfc74ce393151c8c5ed76939e6))
+
+
+### Bug Fixes
+
+* **export:** support comments in event descriptions ([#236](https://github.com/eoleedi/TimeTree-Exporter/issues/236)) ([33d11fb](https://github.com/eoleedi/TimeTree-Exporter/commit/33d11fb0fca42e54470836e477aa3348a7ae54e6))
+
+
+### Build System
+
+* **deps-dev:** bump pre-commit from 4.6.2 to 4.7.0 ([#230](https://github.com/eoleedi/TimeTree-Exporter/issues/230)) ([e355b2d](https://github.com/eoleedi/TimeTree-Exporter/commit/e355b2d59dc95bd379bc0fa2e41f5ba7990519c8))
+* **deps-dev:** bump pytest from 9.1.1 to 9.2.0 ([#235](https://github.com/eoleedi/TimeTree-Exporter/issues/235)) ([97ba48a](https://github.com/eoleedi/TimeTree-Exporter/commit/97ba48a70598894b74e7e5840bfa3cf3c083119d))
+* **deps-dev:** bump ruff from 0.17.1 to 0.17.4 ([#234](https://github.com/eoleedi/TimeTree-Exporter/issues/234)) ([3260ff3](https://github.com/eoleedi/TimeTree-Exporter/commit/3260ff38302a6dcd98af89176db646b21d6bae8f))
+* **deps:** bump filelock ([#239](https://github.com/eoleedi/TimeTree-Exporter/issues/239)) ([d1128b3](https://github.com/eoleedi/TimeTree-Exporter/commit/d1128b3e5eb8e4437bf0961ac77861d662b35abc))
+* **deps:** bump tzdata from 2026.5 to 2026.6 ([#233](https://github.com/eoleedi/TimeTree-Exporter/issues/233)) ([88cedd3](https://github.com/eoleedi/TimeTree-Exporter/commit/88cedd36829eced5497b71147104101a84456360))
+* **deps:** bump virtualenv ([#231](https://github.com/eoleedi/TimeTree-Exporter/issues/231)) ([eec2300](https://github.com/eoleedi/TimeTree-Exporter/commit/eec2300d414696bfdf6422919f82684822bcff1b))
+
 ## [1.0.0](https://github.com/eoleedi/TimeTree-Exporter/compare/v0.9.0...v1.0.0) (2026-10-22)
 
 
