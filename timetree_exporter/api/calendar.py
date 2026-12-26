@@ -11,12 +11,14 @@ from pathlib import Path
 import requests
 from requests.exceptions import HTTPError, Timeout
 
-from timetree_exporter.api.auth import AuthenticationError
+from timetree_exporter.api.auth import AuthenticationError, extract_error_code
 from timetree_exporter.api.const import (
     API_BASEURI,
     API_USER_AGENT,
     API_V2_BASEURI,
     ATTACHMENT_TIMEOUT,
+    SESSION_COOKIE_DOMAIN,
+    UNAUTHENTICATED_ERROR_CODE,
 )
 from timetree_exporter.config import get_raw_output_dir
 
@@ -32,7 +34,7 @@ class TimeTreeCalendar:
 
     def __init__(self, session_id: str, capture_raw_responses: bool | None = None):
         self.session = requests.Session()
-        self.session.cookies.set("_session_id", session_id)
+        self.session.cookies.set("_session_id", session_id, domain=SESSION_COOKIE_DOMAIN)
         self.capture_raw_responses = (
             get_raw_output_dir() is not None
             if capture_raw_responses is None
@@ -81,10 +83,17 @@ class TimeTreeCalendar:
                 "X-Timetreea": API_USER_AGENT,
             },
         )
-        if response.status_code in (401, 403):
-            logger.error("TimeTree rejected the session (HTTP %s)", response.status_code)
-            raise AuthenticationError("Session was rejected by TimeTree")
         if response.status_code != 200:
+            if (
+                response.status_code in (401, 403)
+                or extract_error_code(response) == UNAUTHENTICATED_ERROR_CODE
+            ):
+                logger.debug(
+                    "TimeTree rejected the session (HTTP %s): %s",
+                    response.status_code,
+                    response.text,
+                )
+                raise AuthenticationError("Session was rejected by TimeTree")
             logger.error(response.text)
             raise HTTPError("Failed to get calendar metadata")
         r_json = response.json()

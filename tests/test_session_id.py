@@ -3,9 +3,11 @@
 import logging
 
 import pytest
+import requests
 
 from timetree_exporter import __main__ as main_module
 from timetree_exporter.api.auth import AuthenticationError
+from timetree_exporter.api.calendar import TimeTreeCalendar
 from timetree_exporter.cli import resolve_session_id
 
 SECRET = "s3cr3t-session-value"
@@ -82,7 +84,40 @@ def test_cli_session_id_overrides_env(run_main, monkeypatch):
     assert FakeTimeTreeCalendar.instances[0].session_id == "from-cli"
 
 
-@pytest.mark.parametrize("raw", ["_session_id=abc", " abc \n", " _session_id=abc \n"])
+def test_explicit_email_overrides_env_session_id(run_main, monkeypatch):
+    monkeypatch.setenv("TIMETREE_SESSION_ID", "from-env")
+    calls = run_main("-e", "other@example.com", "-c", "abc")
+    assert calls == [("other@example.com", "pw")]
+    assert FakeTimeTreeCalendar.instances[0].session_id == "from-login"
+
+
+def test_env_session_id_overrides_env_email(run_main, monkeypatch):
+    monkeypatch.setenv("TIMETREE_SESSION_ID", "from-env")
+    assert run_main("-c", "abc") == []
+    assert FakeTimeTreeCalendar.instances[0].session_id == "from-env"
+
+
+def test_email_and_session_id_options_conflict(run_main, capsys):
+    with pytest.raises(SystemExit) as exc_info:
+        run_main("-e", "other@example.com", "--session-id", "abc")
+    assert exc_info.value.code == 2
+    assert "not allowed with argument" in capsys.readouterr().err
+    assert FakeTimeTreeCalendar.instances == []
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "_session_id=abc",
+        " abc \n",
+        " _session_id=abc \n",
+        "abc;",
+        "_session_id=abc;",
+        "foo=1; _session_id=abc; bar=2",
+        "Cookie: _session_id=abc; bar=2",
+        "other_session_id=x; _session_id=abc",
+    ],
+)
 def test_session_id_is_normalised(raw, monkeypatch):
     monkeypatch.delenv("TIMETREE_SESSION_ID", raising=False)
     assert resolve_session_id(raw) == "abc"
@@ -92,6 +127,7 @@ def test_resolve_session_id_returns_none_when_unset(monkeypatch):
     monkeypatch.delenv("TIMETREE_SESSION_ID", raising=False)
     assert resolve_session_id(None) is None
     assert resolve_session_id("   ") is None
+    assert resolve_session_id("_session_id=;") is None
 
 
 def test_no_session_id_uses_email_password_login(run_main):
@@ -107,9 +143,7 @@ def test_public_calendar_wins_over_session_id(run_main):
 
 
 def test_rejected_session_gives_clear_error_without_leaking_it(run_main, caplog):
-    FakeTimeTreeCalendar.reject = False
     caplog.set_level(logging.DEBUG)
-    # reject is reset by the fixture, so enable it after setup via the class flag
     FakeTimeTreeCalendar.reject = True
     with pytest.raises(SystemExit) as exc_info:
         run_main("--session-id", SECRET, "-c", "abc")
@@ -118,20 +152,57 @@ def test_rejected_session_gives_clear_error_without_leaking_it(run_main, caplog)
     assert SECRET not in caplog.text
 
 
-@pytest.mark.parametrize("status", [401, 403])
-def test_get_metadata_raises_authentication_error_on_rejected_session(status, caplog):
-    from timetree_exporter.api.calendar import TimeTreeCalendar
-
-    class Response:
-        status_code = status
-        text = "unauthorized"
+def _calendar_with_response(status, body):
+    """Return a TimeTreeCalendar whose requests all get the given response."""
+    response = requests.Response()
+    response.status_code = status
+    response._content = body.encode()
 
     class Session:
         def get(self, *args, **kwargs):
-            return Response()
+            return response
 
     calendar = TimeTreeCalendar(SECRET)
     calendar.session = Session()
+    return calendar
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        # What TimeTree actually returns for a missing or invalid session
+        (400, '{"error":{"code":-493,"message":"failed to api request","params":{}}}'),
+        (401, "unauthorized"),
+        (403, "unauthorized"),
+    ],
+)
+def test_get_metadata_raises_authentication_error_on_rejected_session(status, body, caplog):
+    caplog.set_level(logging.DEBUG)
     with pytest.raises(AuthenticationError):
-        calendar.get_metadata()
+        _calendar_with_response(status, body).get_metadata()
+    assert body in caplog.text
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert SECRET not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [(400, '{"error":{"code":-401}}'), (500, "server error")],
+)
+def test_get_metadata_other_failures_are_not_session_rejections(status, body):
+    with pytest.raises(requests.HTTPError):
+        _calendar_with_response(status, body).get_metadata()
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://timetreeapp.com/api/v1/calendars", f"_session_id={SECRET}"),
+        ("https://attachments.timetreeapp.com/image", f"_session_id={SECRET}"),
+        ("https://example.com/", None),
+    ],
+)
+def test_session_cookie_is_only_sent_to_timetree(url, expected):
+    session = TimeTreeCalendar(SECRET).session
+    request = session.prepare_request(requests.Request("GET", url))
+    assert request.headers.get("Cookie") == expected

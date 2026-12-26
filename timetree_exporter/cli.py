@@ -16,7 +16,7 @@ from timetree_exporter.utils import safe_getpass
 
 package_logger = logging.getLogger(__package__)
 
-SESSION_COOKIE_PREFIX = "_session_id="
+SESSION_COOKIE_PATTERN = re.compile(r"(?:^|[;\s])_session_id=([^;\s]*)")
 
 __all__ = [
     "DEVELOPER_MODE_ENV",
@@ -50,20 +50,21 @@ def parse_args():
         help="Increase output verbosity",
         action="store_true",
     )
-    parser.add_argument(
+    sign_in_group = parser.add_mutually_exclusive_group()
+    sign_in_group.add_argument(
         "-e",
         "--email",
         type=str,
         help="Email address",
         default=None,
     )
-    parser.add_argument(
+    sign_in_group.add_argument(
         "--session-id",
         type=str,
         help=(
             "TimeTree _session_id cookie from a signed-in browser. "
             "Use this if you sign in with Google/Apple/etc. "
-            "Can also be set via TIMETREE_SESSION_ID."
+            "Can also be set via TIMETREE_SESSION_ID, which --email overrides."
         ),
         default=None,
     )
@@ -144,20 +145,25 @@ def resolve_email(cli_email):
 
 
 def _normalize_session_id(value):
-    """Strip whitespace and an optional ``_session_id=`` prefix; return None if empty."""
+    """Extract the session ID from a bare value or a pasted cookie; return None if empty."""
     if not value:
         return None
-    value = value.strip()
-    if value.startswith(SESSION_COOKIE_PREFIX):
-        value = value[len(SESSION_COOKIE_PREFIX) :].strip()
-    return value or None
+    match = SESSION_COOKIE_PATTERN.search(value)
+    if match:
+        value = match.group(1)
+    return value.strip().rstrip(";").rstrip() or None
 
 
-def resolve_session_id(cli_session_id):
-    """Resolve session ID from CLI arg or env var. Never prompts."""
-    return _normalize_session_id(cli_session_id) or _normalize_session_id(
-        os.environ.get("TIMETREE_SESSION_ID")
-    )
+def resolve_session_id(cli_session_id, cli_email=None):
+    """Resolve session ID from CLI arg or env var. Never prompts.
+
+    An explicit ``--email`` takes precedence over the env var, so a leftover
+    TIMETREE_SESSION_ID can't silently select a different account.
+    """
+    session_id = _normalize_session_id(cli_session_id)
+    if session_id or cli_email:
+        return session_id
+    return _normalize_session_id(os.environ.get("TIMETREE_SESSION_ID"))
 
 
 def resolve_password():

@@ -102,7 +102,7 @@ def main():
             logger.debug("--public-calendar given; ignoring --session-id")
         calendar = select_public_calendar(args.calendar_code)
     else:
-        session_id = resolve_session_id(args.session_id)
+        session_id = resolve_session_id(args.session_id, args.email)
         used_session_id = bool(session_id)
         if not session_id:
             email = resolve_email(args.email)

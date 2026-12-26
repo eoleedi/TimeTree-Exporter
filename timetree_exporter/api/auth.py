@@ -12,8 +12,8 @@ from timetree_exporter.api.const import API_BASEURI, API_USER_AGENT
 logger = logging.getLogger(__name__)
 
 
-def _extract_error_code(response: requests.Response) -> int | None:
-    """Extract API error code from a login response body."""
+def extract_error_code(response: requests.Response) -> int | None:
+    """Extract API error code from a response body."""
     try:
         body = response.json()
     except ValueError:
@@ -43,7 +43,7 @@ def login(email, password) -> str | None:
 
     if response.status_code != 200:
         logger.error("Login failed: %s", response.text)
-        error_code = _extract_error_code(response)
+        error_code = extract_error_code(response)
         if error_code == -702:
             raise InvalidCredentialsError("Wrong email or password")
         if error_code == -495:
