@@ -75,8 +75,10 @@ Then, you can import the ics file to your calendar app.
 
   ```bash
   export TIMETREE_EMAIL=email@example.com
-  export TIMETREE_PASSWORD=password
+  read -rs TIMETREE_PASSWORD && export TIMETREE_PASSWORD
   ```
+
+  In bash or zsh, the second command waits for you to type your password (it stays hidden) and press Enter. Avoid `export TIMETREE_PASSWORD=<password>`, which can save the password in your shell history. If you leave `TIMETREE_PASSWORD` unset, the exporter asks for your password when it runs. For unattended jobs, set the variable from your scheduler's or CI's secret store.
 
 - Sign in with a browser session instead of a password (for Google, Apple, LINE or other social logins). See [Signing in with Google, Apple or another social login](#signing-in-with-google-apple-or-another-social-login).
 
@@ -84,7 +86,8 @@ Then, you can import the ics file to your calendar app.
   timetree-exporter --session-id <value> -o out.ics
   ```
 
-  The `--session-id` option can also be set with the `TIMETREE_SESSION_ID` environment variable.
+  The `--session-id` option can also be set with the `TIMETREE_SESSION_ID` environment variable. `-e` can't be combined with `--session-id`, and takes precedence over `TIMETREE_SESSION_ID`.
+
 - Create separate ICS files for each label with a custom output directory.
 
   ```bash
@@ -129,17 +132,20 @@ If you sign in to TimeTree with Google, Apple, LINE or another social login, you
 1. Open <https://timetreeapp.com> in a desktop browser and sign in.
 2. Open developer tools → **Application** (Chrome/Edge) or **Storage** (Firefox) → **Cookies** → `https://timetreeapp.com`.
 3. Copy the value of the `_session_id` cookie.
-4. Run the exporter with the session ID (the `_session_id=` prefix is accepted too):
+4. In bash or zsh, run this command, paste the value (it stays hidden) and press Enter. The `_session_id=` prefix is accepted too:
 
    ```bash
-   export TIMETREE_SESSION_ID=<value>
+   read -rs TIMETREE_SESSION_ID && export TIMETREE_SESSION_ID
+   ```
+
+5. Run the exporter in the same terminal:
+
+   ```bash
    timetree-exporter -o out.ics
    ```
 
-   or `timetree-exporter --session-id <value> -o out.ics`.
-
 > [!Warning]
-> The session ID gives full access to your account, just like a password. Don't share it or commit it. Prefer the `TIMETREE_SESSION_ID` environment variable over `--session-id` so it doesn't end up in your shell history. Signing out in the browser should invalidate it. If the exporter says the session was rejected, it has probably expired; sign in again and copy a fresh value.
+> The session ID gives full access to your account, just like a password. Don't share it or commit it. Prefer the hidden prompt above: typing the value into a command, with either `--session-id <value>` or `export TIMETREE_SESSION_ID=<value>`, can save it in your shell history, and `--session-id` also exposes it in process listings. Run `unset TIMETREE_SESSION_ID` when you're done. Signing out in the browser should invalidate it. If the exporter says the session was rejected, it has probably expired; sign in again and copy a fresh value.
 
 ## Limitations
 
