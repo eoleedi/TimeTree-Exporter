@@ -16,6 +16,8 @@ from timetree_exporter.utils import safe_getpass
 
 package_logger = logging.getLogger(__package__)
 
+SESSION_COOKIE_PATTERN = re.compile(r"(?:^|[;\s])_session_id=([^;\s]*)")
+
 __all__ = [
     "DEVELOPER_MODE_ENV",
     "RAW_OUTPUT_DIR",
@@ -25,6 +27,7 @@ __all__ = [
     "raw_output_dir",
     "resolve_email",
     "resolve_password",
+    "resolve_session_id",
 ]
 
 
@@ -47,11 +50,22 @@ def parse_args():
         help="Increase output verbosity",
         action="store_true",
     )
-    parser.add_argument(
+    sign_in_group = parser.add_mutually_exclusive_group()
+    sign_in_group.add_argument(
         "-e",
         "--email",
         type=str,
         help="Email address",
+        default=None,
+    )
+    sign_in_group.add_argument(
+        "--session-id",
+        type=str,
+        help=(
+            "TimeTree _session_id cookie from a signed-in browser. "
+            "Use this if you sign in with Google/Apple/etc. "
+            "Can also be set via TIMETREE_SESSION_ID, which --email overrides."
+        ),
         default=None,
     )
     parser.add_argument(
@@ -128,6 +142,28 @@ def resolve_email(cli_email):
     if env_email:
         return env_email
     return input("Enter your email address: ")
+
+
+def _normalize_session_id(value):
+    """Extract the session ID from a bare value or a pasted cookie; return None if empty."""
+    if not value:
+        return None
+    match = SESSION_COOKIE_PATTERN.search(value)
+    if match:
+        value = match.group(1)
+    return value.strip().rstrip(";").rstrip() or None
+
+
+def resolve_session_id(cli_session_id, cli_email=None):
+    """Resolve session ID from CLI arg or env var. Never prompts.
+
+    An explicit ``--email`` takes precedence over the env var, so a leftover
+    TIMETREE_SESSION_ID can't silently select a different account.
+    """
+    session_id = _normalize_session_id(cli_session_id)
+    if session_id or cli_email:
+        return session_id
+    return _normalize_session_id(os.environ.get("TIMETREE_SESSION_ID"))
 
 
 def resolve_password():

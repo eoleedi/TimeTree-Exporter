@@ -75,8 +75,12 @@ timetree-exporter -o path/to/output.ics
 
   ```bash
   export TIMETREE_EMAIL=email@example.com
-  export TIMETREE_PASSWORD=password
+  read -rs TIMETREE_PASSWORD && export TIMETREE_PASSWORD
   ```
+
+  在 bash 或 zsh 中，第二個指令會等待你輸入密碼（畫面不會顯示）並按 Enter。請避免使用 `export TIMETREE_PASSWORD=<密碼>`，因為密碼可能會留在 shell 歷史紀錄中。若未設定 `TIMETREE_PASSWORD`，匯出工具會在執行時詢問密碼。若是無人值守的自動化作業，請透過排程工具或 CI 的機密儲存功能設定此變數。
+
+- 使用瀏覽器的登入工作階段（session）代替密碼登入（適用於 Google、Apple、LINE 等社群帳號登入）：`timetree-exporter --session-id <值>`，或設定環境變數 `TIMETREE_SESSION_ID`。`-e` 不能與 `--session-id` 同時使用，且優先於 `TIMETREE_SESSION_ID`。詳見[使用 Google、Apple 或其他社群帳號登入](#使用-googleapple-或其他社群帳號登入)。
 - 依標籤分別建立 ICS 檔案，並可自訂輸出目錄。
 
   ```bash
@@ -113,6 +117,28 @@ timetree-exporter -o path/to/output.ics
   `timetree_images.json` 檔案會記錄每張圖片對應的活動 UUID、標題、開始日期、物件索引鍵及相對路徑。
   已存在的圖片檔案會被略過，因此可以安全地再次執行匯出。
   此選項僅適用於私人行事曆，並會額外發送活動動態與圖片請求。
+
+### 使用 Google、Apple 或其他社群帳號登入
+
+如果你是用 Google、Apple、LINE 或其他社群帳號登入 TimeTree，就沒有 TimeTree 密碼可用。這時可以沿用瀏覽器中已登入的工作階段：
+
+1. 在電腦版瀏覽器開啟 <https://timetreeapp.com> 並登入。
+2. 開啟開發者工具 → **Application**（Chrome/Edge）或 **Storage**（Firefox）→ **Cookies** → `https://timetreeapp.com`。
+3. 複製 `_session_id` 這個 cookie 的值。
+4. 在 bash 或 zsh 中執行以下指令，貼上該值（畫面不會顯示）後按 Enter（也可以直接貼上 `_session_id=` 開頭的完整內容）：
+
+   ```bash
+   read -rs TIMETREE_SESSION_ID && export TIMETREE_SESSION_ID
+   ```
+
+5. 在同一個終端機執行匯出工具：
+
+   ```bash
+   timetree-exporter -o out.ics
+   ```
+
+> [!Warning]
+> Session ID 擁有與密碼相同的帳號完整存取權限。請勿分享，也不要提交（commit）到版本控制。建議使用上述的隱藏輸入方式：直接在指令中輸入該值（無論是 `--session-id <值>` 或 `export TIMETREE_SESSION_ID=<值>`）都可能留在 shell 歷史紀錄中，而 `--session-id` 還會讓該值出現在系統的程序列表中。使用完畢後，請執行 `unset TIMETREE_SESSION_ID`。在瀏覽器中登出後，此值應會失效。若匯出工具提示工作階段被拒絕，代表它可能已過期，請重新登入並複製新的值。
 
 ## 限制
 
